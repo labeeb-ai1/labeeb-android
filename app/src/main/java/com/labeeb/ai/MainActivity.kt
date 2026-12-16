@@ -30,10 +30,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
+private const val LABEEB_SERVER =
+    "https://labeeb-android.onrender.com/chat"
+
+
 class MainActivity : ComponentActivity() {
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -44,6 +54,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 
 data class DeviceProfile(
     val model: String,
@@ -58,6 +69,7 @@ data class DeviceProfile(
     val note: String
 )
 
+
 object DeviceProfiler {
 
     fun inspect(context: Context): DeviceProfile {
@@ -69,21 +81,37 @@ object DeviceProfiler {
         val info = ActivityManager.MemoryInfo()
         am.getMemoryInfo(info)
 
-        val totalRam = info.totalMem / 1024.0 / 1024.0 / 1024.0
-        val availableRam = info.availMem / 1024.0 / 1024.0 / 1024.0
+        val totalRam =
+            info.totalMem / 1024.0 / 1024.0 / 1024.0
 
-        val stat = StatFs(Environment.getDataDirectory().path)
-        val freeGb = stat.availableBytes / 1024.0 / 1024.0 / 1024.0
+        val availableRam =
+            info.availMem / 1024.0 / 1024.0 / 1024.0
+
+        val stat = StatFs(
+            Environment.getDataDirectory().path
+        )
+
+        val freeGb =
+            stat.availableBytes / 1024.0 / 1024.0 / 1024.0
 
         val cores = Runtime.getRuntime().availableProcessors()
         val memoryClass = am.memoryClass
 
         val tier = when {
-            totalRam < 3.0 || memoryClass < 192 -> "فائق الخفة"
-            totalRam < 5.5 || memoryClass < 256 -> "خفيف"
-            totalRam < 7.5 -> "متوسط"
-            totalRam < 11.5 -> "متقدم"
-            else -> "عالي الأداء"
+            totalRam < 3.0 || memoryClass < 192 ->
+                "فائق الخفة"
+
+            totalRam < 5.5 || memoryClass < 256 ->
+                "خفيف"
+
+            totalRam < 7.5 ->
+                "متوسط"
+
+            totalRam < 11.5 ->
+                "متقدم"
+
+            else ->
+                "عالي الأداء"
         }
 
         val model = when (tier) {
@@ -114,10 +142,12 @@ object DeviceProfiler {
     }
 }
 
+
 data class ChatMessage(
     val text: String,
     val isUser: Boolean
 )
+
 
 private val Background = Color(0xFF080D16)
 private val CardColor = Color(0xFF151E2D)
@@ -126,11 +156,21 @@ private val SecondaryText = Color(0xFFAAB5C5)
 private val UserBubble = Color(0xFF164B56)
 private val AssistantBubble = Color(0xFF151E2D)
 
+
 @Composable
 fun LabeebApp(profile: DeviceProfile) {
 
-    var message by remember { mutableStateOf("") }
-    var showDevice by remember { mutableStateOf(false) }
+    var message by remember {
+        mutableStateOf("")
+    }
+
+    var showDevice by remember {
+        mutableStateOf(false)
+    }
+
+    var isLoading by remember {
+        mutableStateOf(false)
+    }
 
     val chat = remember {
         mutableStateListOf<ChatMessage>()
@@ -140,9 +180,48 @@ fun LabeebApp(profile: DeviceProfile) {
     val scope = rememberCoroutineScope()
 
     fun submitMessage() {
-        if (message.isNotBlank()) {
-            sendMessage(message.trim(), chat)
-            message = ""
+
+        val userText = message.trim()
+
+        if (userText.isBlank() || isLoading) {
+            return
+        }
+
+        message = ""
+
+        chat.add(
+            ChatMessage(userText, true)
+        )
+
+        chat.add(
+            ChatMessage("لبيب يفكر...", false)
+        )
+
+        isLoading = true
+
+        scope.launch {
+
+            val history = chat
+                .dropLast(1)
+                .takeLast(12)
+                .joinToString("\n") { item ->
+                    if (item.isUser) {
+                        "المستخدم: ${item.text}"
+                    } else {
+                        "لبيب: ${item.text}"
+                    }
+                }
+
+            val result = requestLabeebReply(history)
+
+            if (chat.isNotEmpty()) {
+                chat[chat.lastIndex] = ChatMessage(
+                    result,
+                    false
+                )
+            }
+
+            isLoading = false
         }
     }
 
@@ -271,9 +350,8 @@ fun LabeebApp(profile: DeviceProfile) {
                                     onClick = {
                                         submitMessage()
                                     },
-                                    enabled = message.isNotBlank(),
-                                    modifier = Modifier
-                                        .size(52.dp),
+                                    enabled = message.isNotBlank() && !isLoading,
+                                    modifier = Modifier.size(52.dp),
                                     shape = CircleShape,
                                     colors = IconButtonDefaults.filledIconButtonColors(
                                         containerColor = Accent,
@@ -283,11 +361,22 @@ fun LabeebApp(profile: DeviceProfile) {
                                     )
                                 ) {
 
-                                    Icon(
-                                        Icons.Default.Send,
-                                        contentDescription = "إرسال",
-                                        modifier = Modifier.size(21.dp)
-                                    )
+                                    if (isLoading) {
+
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(22.dp),
+                                            color = Accent,
+                                            strokeWidth = 2.dp
+                                        )
+
+                                    } else {
+
+                                        Icon(
+                                            Icons.Default.Send,
+                                            contentDescription = "إرسال",
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -339,6 +428,83 @@ fun LabeebApp(profile: DeviceProfile) {
     }
 }
 
+
+private suspend fun requestLabeebReply(
+    conversation: String
+): String = withContext(Dispatchers.IO) {
+
+    var connection: HttpURLConnection? = null
+
+    try {
+
+        connection = URL(LABEEB_SERVER)
+            .openConnection() as HttpURLConnection
+
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 30000
+        connection.readTimeout = 120000
+        connection.doOutput = true
+
+        connection.setRequestProperty(
+            "Content-Type",
+            "application/json; charset=UTF-8"
+        )
+
+        connection.setRequestProperty(
+            "Accept",
+            "application/json"
+        )
+
+        val requestBody = JSONObject().apply {
+            put("message", conversation)
+        }.toString()
+
+        connection.outputStream.use { output ->
+            output.write(requestBody.toByteArray(Charsets.UTF_8))
+        }
+
+        val status = connection.responseCode
+
+        val responseStream = if (status in 200..299) {
+            connection.inputStream
+        } else {
+            connection.errorStream
+        }
+
+        val responseText = responseStream
+            ?.bufferedReader(Charsets.UTF_8)
+            ?.use { it.readText() }
+            ?: ""
+
+        val json = JSONObject(responseText)
+
+        if (status !in 200..299) {
+
+            return@withContext json.optString(
+                "error",
+                "تعذر الاتصال بمحرك الذكاء الاصطناعي. رمز الخطأ: $status"
+            )
+        }
+
+        val reply = json.optString("reply", "")
+
+        if (reply.isBlank()) {
+            "لم يصل رد من محرك الذكاء الاصطناعي."
+        } else {
+            reply
+        }
+
+    } catch (error: Exception) {
+
+        "تعذر الاتصال بخادم لبيب. تحقق من الإنترنت وحاول مجدداً. التفاصيل: ${error.localizedMessage ?: "خطأ غير معروف"}"
+
+    } finally {
+
+        connection?.disconnect()
+    }
+}
+
+
 @Composable
 fun WelcomeScreen(
     modifier: Modifier = Modifier
@@ -384,22 +550,6 @@ fun WelcomeScreen(
     }
 }
 
-fun sendMessage(
-    text: String,
-    chat: MutableList<ChatMessage>
-) {
-
-    chat.add(
-        ChatMessage(text, true)
-    )
-
-    chat.add(
-        ChatMessage(
-            "وصلت رسالتك بنجاح. محرك الذكاء الاصطناعي لم يتم ربطه بعد.",
-            false
-        )
-    )
-}
 
 @Composable
 fun ChatBubble(message: ChatMessage) {
@@ -482,6 +632,7 @@ fun ChatBubble(message: ChatMessage) {
     }
 }
 
+
 @Composable
 fun DeviceScreen(
     profile: DeviceProfile,
@@ -513,119 +664,4 @@ fun DeviceScreen(
                 Detail("إصدار أندرويد", profile.androidVersion)
 
                 Detail(
-                    "الذاكرة الفعلية",
-                    String.format(
-                        Locale.US,
-                        "%.1f GB",
-                        profile.ramTotalGb
-                    )
-                )
-
-                Detail(
-                    "الذاكرة المتاحة",
-                    String.format(
-                        Locale.US,
-                        "%.1f GB",
-                        profile.ramAvailableGb
-                    )
-                )
-
-                Detail(
-                    "التخزين المتاح",
-                    String.format(
-                        Locale.US,
-                        "%.1f GB",
-                        profile.freeStorageGb
-                    )
-                )
-
-                Detail(
-                    "أنوية المعالج",
-                    profile.cpuCores.toString()
-                )
-            }
-        }
-
-        item {
-
-            InfoCard("التكيّف الذكي") {
-
-                Text(
-                    "مستوى الجهاز: ${profile.tier}",
-                    color = Accent,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Text(
-                    profile.recommendedModel,
-                    color = Color.White
-                )
-
-                Text(
-                    profile.note,
-                    color = SecondaryText,
-                    fontSize = 13.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun InfoCard(
-    title: String,
-    content: @Composable ColumnScope.() -> Unit
-) {
-
-    Surface(
-        color = CardColor,
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            Color(0xFF263548)
-        )
-    ) {
-
-        Column(
-            modifier = Modifier.padding(17.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
-        ) {
-
-            Text(
-                title,
-                color = Color.White,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            content()
-        }
-    }
-}
-
-@Composable
-fun Detail(
-    label: String,
-    value: String
-) {
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-
-        Text(
-            label,
-            color = SecondaryText,
-            fontSize = 13.sp
-        )
-
-        Text(
-            value,
-            color = Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
+                    "ا
