@@ -8,6 +8,7 @@ import android.os.Environment
 import android.os.StatFs
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -39,115 +41,7 @@ import java.net.URL
 import java.util.Locale
 
 private const val LABEEB_SERVER =
-    "https://labeeb-android.onrender.com/chat"
-
-
-class MainActivity : ComponentActivity() {
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        val profile = DeviceProfiler.inspect(this)
-
-        setContent {
-            LabeebApp(profile)
-        }
-    }
-}
-
-
-data class DeviceProfile(
-    val model: String,
-    val androidVersion: String,
-    val ramTotalGb: Double,
-    val ramAvailableGb: Double,
-    val memoryClassMb: Int,
-    val cpuCores: Int,
-    val freeStorageGb: Double,
-    val tier: String,
-    val recommendedModel: String,
-    val note: String
-)
-
-
-object DeviceProfiler {
-
-    fun inspect(context: Context): DeviceProfile {
-
-        val am = context.getSystemService(
-            Context.ACTIVITY_SERVICE
-        ) as ActivityManager
-
-        val info = ActivityManager.MemoryInfo()
-        am.getMemoryInfo(info)
-
-        val totalRam =
-            info.totalMem / 1024.0 / 1024.0 / 1024.0
-
-        val availableRam =
-            info.availMem / 1024.0 / 1024.0 / 1024.0
-
-        val stat = StatFs(
-            Environment.getDataDirectory().path
-        )
-
-        val freeGb =
-            stat.availableBytes / 1024.0 / 1024.0 / 1024.0
-
-        val cores = Runtime.getRuntime().availableProcessors()
-        val memoryClass = am.memoryClass
-
-        val tier = when {
-            totalRam < 3.0 || memoryClass < 192 ->
-                "فائق الخفة"
-
-            totalRam < 5.5 || memoryClass < 256 ->
-                "خفيف"
-
-            totalRam < 7.5 ->
-                "متوسط"
-
-            totalRam < 11.5 ->
-                "متقدم"
-
-            else ->
-                "عالي الأداء"
-        }
-
-        val model = when (tier) {
-            "فائق الخفة" -> "نموذج صغير جداً"
-            "خفيف" -> "نموذج صغير ومكمّم"
-            "متوسط" -> "نموذج متوسط ومكمّم"
-            else -> "نموذج أكبر حسب إمكانيات الجهاز"
-        }
-
-        val note = if (availableRam < 0.8) {
-            "الذاكرة المتاحة منخفضة حالياً."
-        } else {
-            "التصنيف أولي، ويحتاج اختبار الأداء الفعلي."
-        }
-
-        return DeviceProfile(
-            model = "${Build.MANUFACTURER} ${Build.MODEL}",
-            androidVersion = Build.VERSION.RELEASE ?: "غير معروف",
-            ramTotalGb = totalRam,
-            ramAvailableGb = availableRam,
-            memoryClassMb = memoryClass,
-            cpuCores = cores,
-            freeStorageGb = freeGb,
-            tier = tier,
-            recommendedModel = model,
-            note = note
-        )
-    }
-}
-
-
-data class ChatMessage(
-    val text: String,
-    val isUser: Boolean
-)
-
+"https://labeeb-android.onrender.com/chat"
 
 private val Background = Color(0xFF080D16)
 private val CardColor = Color(0xFF151E2D)
@@ -156,91 +50,407 @@ private val SecondaryText = Color(0xFFAAB5C5)
 private val UserBubble = Color(0xFF164B56)
 private val AssistantBubble = Color(0xFF151E2D)
 
+class MainActivity : ComponentActivity() {
+
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+
+    val profile = DeviceProfiler.inspect(this)
+
+    setContent {
+        LabeebApp(profile)
+    }
+}
+
+}
+
+data class DeviceProfile(
+val model: String,
+val androidVersion: String,
+val ramTotalGb: Double,
+val ramAvailableGb: Double,
+val memoryClassMb: Int,
+val cpuCores: Int,
+val freeStorageGb: Double,
+val tier: String,
+val recommendedModel: String,
+val note: String
+)
+
+object DeviceProfiler {
+
+fun inspect(context: Context): DeviceProfile {
+
+    val am = context.getSystemService(
+        Context.ACTIVITY_SERVICE
+    ) as ActivityManager
+
+    val info = ActivityManager.MemoryInfo()
+    am.getMemoryInfo(info)
+
+    val totalRam =
+        info.totalMem / 1024.0 / 1024.0 / 1024.0
+
+    val availableRam =
+        info.availMem / 1024.0 / 1024.0 / 1024.0
+
+    val stat = StatFs(
+        Environment.getDataDirectory().path
+    )
+
+    val freeGb =
+        stat.availableBytes / 1024.0 / 1024.0 / 1024.0
+
+    val cores = Runtime.getRuntime().availableProcessors()
+    val memoryClass = am.memoryClass
+
+    val tier = when {
+        totalRam < 3.0 || memoryClass < 192 ->
+            "فائق الخفة"
+
+        totalRam < 5.5 || memoryClass < 256 ->
+            "خفيف"
+
+        totalRam < 7.5 ->
+            "متوسط"
+
+        totalRam < 11.5 ->
+            "متقدم"
+
+        else ->
+            "عالي الأداء"
+    }
+
+    val model = when (tier) {
+        "فائق الخفة" -> "نموذج صغير جداً"
+        "خفيف" -> "نموذج صغير ومكمّم"
+        "متوسط" -> "نموذج متوسط ومكمّم"
+        else -> "نموذج أكبر حسب إمكانيات الجهاز"
+    }
+
+    val note = if (availableRam < 0.8) {
+        "الذاكرة المتاحة منخفضة حالياً."
+    } else {
+        "التصنيف أولي، ويحتاج اختبار الأداء الفعلي."
+    }
+
+    return DeviceProfile(
+        model = "${Build.MANUFACTURER} ${Build.MODEL}",
+        androidVersion = Build.VERSION.RELEASE ?: "غير معروف",
+        ramTotalGb = totalRam,
+        ramAvailableGb = availableRam,
+        memoryClassMb = memoryClass,
+        cpuCores = cores,
+        freeStorageGb = freeGb,
+        tier = tier,
+        recommendedModel = model,
+        note = note
+    )
+}
+
+}
+
+data class ChatMessage(
+val text: String,
+val isUser: Boolean
+)
+
+data class ChatSession(
+val id: Long,
+var title: String,
+val messages: SnapshotStateList<ChatMessage>
+)
 
 @Composable
 fun LabeebApp(profile: DeviceProfile) {
 
-    var message by remember {
-        mutableStateOf("")
+val sessions = remember {
+    mutableStateListOf<ChatSession>()
+}
+
+var activeSessionId by remember {
+    mutableLongStateOf(-1L)
+}
+
+var message by remember {
+    mutableStateOf("")
+}
+
+var showDevice by remember {
+    mutableStateOf(false)
+}
+
+var isLoading by remember {
+    mutableStateOf(false)
+}
+
+var drawerState = rememberDrawerState(
+    initialValue = DrawerValue.Closed
+)
+
+val scope = rememberCoroutineScope()
+val listState = rememberLazyListState()
+
+val activeSession = sessions.find {
+    it.id == activeSessionId
+}
+
+val chat = activeSession?.messages
+
+fun newConversation() {
+
+    val session = ChatSession(
+        id = System.currentTimeMillis(),
+        title = "محادثة جديدة",
+        messages = mutableStateListOf()
+    )
+
+    sessions.add(0, session)
+    activeSessionId = session.id
+    showDevice = false
+}
+
+fun submitMessage() {
+
+    val userText = message.trim()
+
+    if (userText.isBlank() || isLoading) {
+        return
     }
 
-    var showDevice by remember {
-        mutableStateOf(false)
+    var session = sessions.find {
+        it.id == activeSessionId
     }
 
-    var isLoading by remember {
-        mutableStateOf(false)
-    }
+    if (session == null) {
 
-    val chat = remember {
-        mutableStateListOf<ChatMessage>()
-    }
-
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-
-    fun submitMessage() {
-
-        val userText = message.trim()
-
-        if (userText.isBlank() || isLoading) {
-            return
-        }
-
-        message = ""
-
-        chat.add(
-            ChatMessage(userText, true)
+        session = ChatSession(
+            id = System.currentTimeMillis(),
+            title = userText.take(30),
+            messages = mutableStateListOf()
         )
 
-        chat.add(
-            ChatMessage("لبيب يفكر...", false)
-        )
+        sessions.add(0, session)
+        activeSessionId = session.id
+    }
 
-        isLoading = true
+    val targetSession = session
 
-        scope.launch {
+    if (targetSession.messages.isEmpty()) {
+        targetSession.title = userText.take(30)
+    }
 
-            val history = chat
-                .dropLast(1)
-                .takeLast(12)
-                .joinToString("\n") { item ->
-                    if (item.isUser) {
-                        "المستخدم: ${item.text}"
-                    } else {
-                        "لبيب: ${item.text}"
-                    }
+    message = ""
+
+    targetSession.messages.add(
+        ChatMessage(userText, true)
+    )
+
+    targetSession.messages.add(
+        ChatMessage("لبيب يفكر...", false)
+    )
+
+    val loadingIndex = targetSession.messages.lastIndex
+
+    isLoading = true
+
+    scope.launch {
+
+        val history = targetSession.messages
+            .dropLast(1)
+            .takeLast(12)
+            .joinToString("\n") { item ->
+
+                if (item.isUser) {
+                    "المستخدم: ${item.text}"
+                } else {
+                    "لبيب: ${item.text}"
                 }
-
-            val result = requestLabeebReply(history)
-
-            if (chat.isNotEmpty()) {
-                chat[chat.lastIndex] = ChatMessage(
-                    result,
-                    false
-                )
             }
 
-            isLoading = false
-        }
-    }
+        val result = requestLabeebReply(history)
 
-    LaunchedEffect(chat.size) {
-        if (chat.isNotEmpty()) {
-            listState.animateScrollToItem(chat.size - 1)
+        if (loadingIndex < targetSession.messages.size) {
+            targetSession.messages[loadingIndex] =
+                ChatMessage(result, false)
         }
-    }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Accent,
-            background = Background,
-            surface = CardColor
-        )
+        isLoading = false
+    }
+}
+
+LaunchedEffect(chat?.size, activeSessionId) {
+
+    val count = chat?.size ?: 0
+
+    if (count > 0) {
+        listState.animateScrollToItem(count - 1)
+    }
+}
+
+MaterialTheme(
+    colorScheme = darkColorScheme(
+        primary = Accent,
+        background = Background,
+        surface = CardColor
+    )
+) {
+
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl
     ) {
 
-        CompositionLocalProvider(
-            LocalLayoutDirection provides LayoutDirection.Rtl
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+
+            drawerContent = {
+
+                ModalDrawerSheet(
+                    drawerContainerColor = CardColor,
+                    drawerContentColor = Color.White,
+                    drawerShape = RoundedCornerShape(
+                        topStart = 0.dp,
+                        bottomStart = 0.dp
+                    )
+                ) {
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .padding(16.dp)
+                    ) {
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    top = 22.dp,
+                                    bottom = 25.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            LabeebLogo()
+
+                            Spacer(Modifier.width(12.dp))
+
+                            Text(
+                                "لبيب",
+                                color = Color.White,
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                newConversation()
+                                scope.launch {
+                                    drawerState.close()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Accent,
+                                contentColor = Background
+                            ),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = null
+                            )
+
+                            Spacer(Modifier.width(8.dp))
+
+                            Text("محادثة جديدة")
+                        }
+
+                        Spacer(Modifier.height(28.dp))
+
+                        Text(
+                            "المحادثات",
+                            color = SecondaryText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        LazyColumn(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+
+                            items(
+                                items = sessions,
+                                key = { it.id }
+                            ) { session ->
+
+                                NavigationDrawerItem(
+                                    label = {
+                                        Text(
+                                            session.title,
+                                            maxLines = 1,
+                                            color = Color.White
+                                        )
+                                    },
+                                    selected = activeSessionId == session.id,
+                                    onClick = {
+
+                                        activeSessionId = session.id
+                                        showDevice = false
+
+                                        scope.launch {
+                                            drawerState.close()
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            Icons.Default.Chat,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    colors = NavigationDrawerItemDefaults.colors(
+                                        selectedContainerColor =
+                                            Accent.copy(alpha = 0.15f),
+                                        unselectedContainerColor =
+                                            Color.Transparent,
+                                        selectedIconColor = Accent,
+                                        unselectedIconColor = SecondaryText
+                                    )
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            color = Color(0xFF283548)
+                        )
+
+                        NavigationDrawerItem(
+                            label = {
+                                Text("معلومات الجهاز")
+                            },
+                            selected = showDevice,
+                            onClick = {
+
+                                showDevice = true
+
+                                scope.launch {
+                                    drawerState.close()
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    Icons.Default.PhoneAndroid,
+                                    contentDescription = null
+                                )
+                            }
+                        )
+                    }
+                }
+            }
         ) {
 
             Scaffold(
@@ -253,26 +463,51 @@ fun LabeebApp(profile: DeviceProfile) {
                             .fillMaxWidth()
                             .background(Background)
                             .statusBarsPadding()
-                            .height(52.dp)
+                            .height(60.dp)
                             .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
 
                         IconButton(
                             onClick = {
-                                showDevice = !showDevice
+                                scope.launch {
+                                    drawerState.open()
+                                }
                             }
                         ) {
 
                             Icon(
-                                if (showDevice)
-                                    Icons.Default.Chat
-                                else
-                                    Icons.Default.PhoneAndroid,
-                                contentDescription = "معلومات الجهاز",
-                                tint = Accent,
-                                modifier = Modifier.size(24.dp)
+                                Icons.Default.Menu,
+                                contentDescription = "القائمة",
+                                tint = Color.White
+                            )
+                        }
+
+                        Spacer(Modifier.width(8.dp))
+
+                        LabeebLogo()
+
+                        Spacer(Modifier.width(10.dp))
+
+                        Text(
+                            "لبيب",
+                            color = Color.White,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(Modifier.weight(1f))
+
+                        IconButton(
+                            onClick = {
+                                newConversation()
+                            }
+                        ) {
+
+                            Icon(
+                                Icons.Default.Add,
+                                contentDescription = "محادثة جديدة",
+                                tint = Accent
                             )
                         }
                     }
@@ -302,8 +537,8 @@ fun LabeebApp(profile: DeviceProfile) {
                                 Surface(
                                     modifier = Modifier.weight(1f),
                                     color = CardColor,
-                                    shape = RoundedCornerShape(27.dp),
-                                    border = androidx.compose.foundation.BorderStroke(
+                                    shape = RoundedCornerShape(25.dp),
+                                    border = BorderStroke(
                                         1.dp,
                                         Color(0xFF283548)
                                     )
@@ -317,12 +552,12 @@ fun LabeebApp(profile: DeviceProfile) {
                                         modifier = Modifier.fillMaxWidth(),
                                         placeholder = {
                                             Text(
-                                                "اكتب رسالتك...",
+                                                "اسأل لبيب...",
                                                 color = SecondaryText,
                                                 fontSize = 15.sp
                                             )
                                         },
-                                        shape = RoundedCornerShape(27.dp),
+                                        shape = RoundedCornerShape(25.dp),
                                         maxLines = 5,
                                         colors = OutlinedTextFieldDefaults.colors(
                                             focusedTextColor = Color.White,
@@ -364,7 +599,7 @@ fun LabeebApp(profile: DeviceProfile) {
                                     if (isLoading) {
 
                                         CircularProgressIndicator(
-                                            modifier = Modifier.size(22.dp),
+                                            modifier = Modifier.size(21.dp),
                                             color = Accent,
                                             strokeWidth = 2.dp
                                         )
@@ -379,289 +614,4 @@ fun LabeebApp(profile: DeviceProfile) {
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-            ) { padding ->
-
-                if (showDevice) {
-
-                    DeviceScreen(
-                        profile = profile,
-                        modifier = Modifier.padding(padding)
-                    )
-
-                } else {
-
-                    if (chat.isEmpty()) {
-
-                        WelcomeScreen(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(padding)
-                        )
-
-                    } else {
-
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(padding)
-                                .padding(horizontal = 14.dp),
-                            contentPadding = PaddingValues(
-                                top = 14.dp,
-                                bottom = 20.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
-                        ) {
-
-                            items(chat) { item ->
-                                ChatBubble(item)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-
-private suspend fun requestLabeebReply(
-    conversation: String
-): String = withContext(Dispatchers.IO) {
-
-    var connection: HttpURLConnection? = null
-
-    try {
-
-        connection = URL(LABEEB_SERVER)
-            .openConnection() as HttpURLConnection
-
-        connection.requestMethod = "POST"
-        connection.connectTimeout = 30000
-        connection.readTimeout = 120000
-        connection.doOutput = true
-
-        connection.setRequestProperty(
-            "Content-Type",
-            "application/json; charset=UTF-8"
-        )
-
-        connection.setRequestProperty(
-            "Accept",
-            "application/json"
-        )
-
-        val requestBody = JSONObject().apply {
-            put("message", conversation)
-        }.toString()
-
-        connection.outputStream.use { output ->
-            output.write(requestBody.toByteArray(Charsets.UTF_8))
-        }
-
-        val status = connection.responseCode
-
-        val responseStream = if (status in 200..299) {
-            connection.inputStream
-        } else {
-            connection.errorStream
-        }
-
-        val responseText = responseStream
-            ?.bufferedReader(Charsets.UTF_8)
-            ?.use { it.readText() }
-            ?: ""
-
-        val json = JSONObject(responseText)
-
-        if (status !in 200..299) {
-
-            return@withContext json.optString(
-                "error",
-                "تعذر الاتصال بمحرك الذكاء الاصطناعي. رمز الخطأ: $status"
-            )
-        }
-
-        val reply = json.optString("reply", "")
-
-        if (reply.isBlank()) {
-            "لم يصل رد من محرك الذكاء الاصطناعي."
-        } else {
-            reply
-        }
-
-    } catch (error: Exception) {
-
-        "تعذر الاتصال بخادم لبيب. تحقق من الإنترنت وحاول مجدداً. التفاصيل: ${error.localizedMessage ?: "خطأ غير معروف"}"
-
-    } finally {
-
-        connection?.disconnect()
-    }
-}
-
-
-@Composable
-fun WelcomeScreen(
-    modifier: Modifier = Modifier
-) {
-
-    Column(
-        modifier = modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-
-        Surface(
-            shape = RoundedCornerShape(30.dp),
-            color = Accent.copy(alpha = 0.12f)
-        ) {
-
-            Icon(
-                Icons.Default.AutoAwesome,
-                contentDescription = null,
-                tint = Accent,
-                modifier = Modifier
-                    .padding(25.dp)
-                    .size(48.dp)
-            )
-        }
-
-        Spacer(Modifier.height(25.dp))
-
-        Text(
-            "كيف أقدر أساعدك؟",
-            color = Color.White,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(Modifier.height(11.dp))
-
-        Text(
-            "ابدأ محادثتك مع لبيب",
-            color = SecondaryText,
-            fontSize = 15.sp
-        )
-    }
-}
-
-
-@Composable
-fun ChatBubble(message: ChatMessage) {
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (message.isUser)
-            Arrangement.Start
-        else
-            Arrangement.End,
-        verticalAlignment = Alignment.Top
-    ) {
-
-        Column(
-            modifier = Modifier.widthIn(max = 320.dp),
-            horizontalAlignment = if (message.isUser)
-                Alignment.Start
-            else
-                Alignment.End
-        ) {
-
-            if (!message.isUser) {
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(
-                        bottom = 7.dp,
-                        end = 5.dp
-                    )
-                ) {
-
-                    Icon(
-                        Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = Accent,
-                        modifier = Modifier.size(15.dp)
-                    )
-
-                    Spacer(Modifier.width(6.dp))
-
-                    Text(
-                        "لبيب",
-                        color = Accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            Surface(
-                color = if (message.isUser)
-                    UserBubble
-                else
-                    AssistantBubble,
-                shape = RoundedCornerShape(
-                    topStart = 21.dp,
-                    topEnd = 21.dp,
-                    bottomStart = if (message.isUser) 21.dp else 5.dp,
-                    bottomEnd = if (message.isUser) 5.dp else 21.dp
-                ),
-                border = if (message.isUser) null else
-                    androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        Color(0xFF263548)
-                    )
-            ) {
-
-                Text(
-                    text = message.text,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    lineHeight = 26.sp,
-                    modifier = Modifier.padding(
-                        horizontal = 17.dp,
-                        vertical = 13.dp
-                    )
-                )
-            }
-        }
-    }
-}
-
-
-@Composable
-fun DeviceScreen(
-    profile: DeviceProfile,
-    modifier: Modifier = Modifier
-) {
-
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-
-        item {
-
-            Text(
-                "معلومات الجهاز",
-                color = Color.White,
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        item {
-
-            InfoCard("مواصفات الهاتف") {
-
-                Detail("الجهاز", profile.model)
-                Detail("إصدار أندرويد", profile.androidVersion)
-
-                Detail(
-                    "ا
+     
