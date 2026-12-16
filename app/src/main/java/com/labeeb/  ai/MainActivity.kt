@@ -186,8 +186,7 @@ fun LabeebApp(profile: DeviceProfile) {
                     Text(
                         "الإصدار 0.1.0 • نموذج أولي للواجهة وفحص الجهاز",
                         color = Color.Gray,
-                        fontSize = 11.sp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                        fontSize = 11.sp
                     )
                 }
             }
