@@ -123,6 +123,8 @@ private val Background = Color(0xFF080D16)
 private val CardColor = Color(0xFF151E2D)
 private val Accent = Color(0xFF35C6D0)
 private val SecondaryText = Color(0xFFAAB5C5)
+private val UserBubble = Color(0xFF164B56)
+private val AssistantBubble = Color(0xFF151E2D)
 
 @Composable
 fun LabeebApp(profile: DeviceProfile) {
@@ -131,16 +133,24 @@ fun LabeebApp(profile: DeviceProfile) {
     var showDevice by remember { mutableStateOf(false) }
 
     val chat = remember {
-        mutableStateListOf(
-            ChatMessage(
-                "أهلاً بك! أنا لبيب. كيف يمكنني مساعدتك اليوم؟",
-                false
-            )
-        )
+        mutableStateListOf<ChatMessage>()
     }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+
+    fun submitMessage() {
+        if (message.isNotBlank()) {
+            sendMessage(message.trim(), chat)
+            message = ""
+        }
+    }
+
+    LaunchedEffect(chat.size) {
+        if (chat.isNotEmpty()) {
+            listState.animateScrollToItem(chat.size - 1)
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -162,69 +172,28 @@ fun LabeebApp(profile: DeviceProfile) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(CardColor)
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .background(Background)
+                            .statusBarsPadding()
+                            .height(52.dp)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Start
                     ) {
-
-                        Surface(
-                            shape = RoundedCornerShape(15.dp),
-                            color = Accent.copy(alpha = 0.15f)
-                        ) {
-                            Icon(
-                                Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = Accent,
-                                modifier = Modifier
-                                    .padding(11.dp)
-                                    .size(27.dp)
-                            )
-                        }
-
-                        Spacer(Modifier.width(12.dp))
-
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
-
-                            Text(
-                                "لَبِيب",
-                                fontSize = 23.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(7.dp),
-                                    shape = CircleShape,
-                                    color = Color(0xFFFFB74D)
-                                ) {}
-
-                                Spacer(Modifier.width(6.dp))
-
-                                Text(
-                                    "نسخة تجريبية",
-                                    color = SecondaryText,
-                                    fontSize = 11.sp
-                                )
-                            }
-                        }
 
                         IconButton(
                             onClick = {
                                 showDevice = !showDevice
                             }
                         ) {
+
                             Icon(
                                 if (showDevice)
                                     Icons.Default.Chat
                                 else
                                     Icons.Default.PhoneAndroid,
                                 contentDescription = "معلومات الجهاز",
-                                tint = Accent
+                                tint = Accent,
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
@@ -234,79 +203,92 @@ fun LabeebApp(profile: DeviceProfile) {
 
                     if (!showDevice) {
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(CardColor)
-                                .navigationBarsPadding()
-                                .imePadding()
-                                .padding(
-                                    horizontal = 12.dp,
-                                    vertical = 10.dp
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
+                        Surface(
+                            color = Background,
+                            shadowElevation = 12.dp
                         ) {
 
-                            OutlinedTextField(
-                                value = message,
-                                onValueChange = {
-                                    message = it
-                                },
-                                modifier = Modifier.weight(1f),
-                                placeholder = {
-                                    Text(
-                                        "اكتب رسالتك إلى لبيب...",
-                                        color = SecondaryText
-                                    )
-                                },
-                                shape = RoundedCornerShape(25.dp),
-                                maxLines = 4,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    focusedBorderColor = Accent,
-                                    unfocusedBorderColor = Color.DarkGray,
-                                    cursorColor = Accent
-                                ),
-                                keyboardOptions = KeyboardOptions(
-                                    imeAction = ImeAction.Send
-                                ),
-                                keyboardActions = KeyboardActions(
-                                    onSend = {
-                                        if (message.isNotBlank()) {
-                                            sendMessage(
-                                                message,
-                                                chat
-                                            )
-                                            message = ""
-                                        }
-                                    }
-                                )
-                            )
-
-                            Spacer(Modifier.width(8.dp))
-
-                            FilledIconButton(
-                                onClick = {
-                                    if (message.isNotBlank()) {
-                                        sendMessage(
-                                            message,
-                                            chat
-                                        )
-                                        message = ""
-                                    }
-                                },
-                                modifier = Modifier.size(52.dp),
-                                colors = IconButtonDefaults.filledIconButtonColors(
-                                    containerColor = Accent,
-                                    contentColor = Background
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .navigationBarsPadding()
+                                    .imePadding()
+                                    .padding(
+                                        horizontal = 13.dp,
+                                        vertical = 12.dp
+                                    ),
+                                verticalAlignment = Alignment.Bottom
                             ) {
 
-                                Icon(
-                                    Icons.Default.Send,
-                                    contentDescription = "إرسال"
-                                )
+                                Surface(
+                                    modifier = Modifier.weight(1f),
+                                    color = CardColor,
+                                    shape = RoundedCornerShape(27.dp),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        Color(0xFF283548)
+                                    )
+                                ) {
+
+                                    OutlinedTextField(
+                                        value = message,
+                                        onValueChange = {
+                                            message = it
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        placeholder = {
+                                            Text(
+                                                "اكتب رسالتك...",
+                                                color = SecondaryText,
+                                                fontSize = 15.sp
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(27.dp),
+                                        maxLines = 5,
+                                        colors = OutlinedTextFieldDefaults.colors(
+                                            focusedTextColor = Color.White,
+                                            unfocusedTextColor = Color.White,
+                                            focusedBorderColor = Color.Transparent,
+                                            unfocusedBorderColor = Color.Transparent,
+                                            cursorColor = Accent,
+                                            focusedContainerColor = Color.Transparent,
+                                            unfocusedContainerColor = Color.Transparent
+                                        ),
+                                        keyboardOptions = KeyboardOptions(
+                                            imeAction = ImeAction.Send
+                                        ),
+                                        keyboardActions = KeyboardActions(
+                                            onSend = {
+                                                submitMessage()
+                                            }
+                                        )
+                                    )
+                                }
+
+                                Spacer(Modifier.width(9.dp))
+
+                                FilledIconButton(
+                                    onClick = {
+                                        submitMessage()
+                                    },
+                                    enabled = message.isNotBlank(),
+                                    modifier = Modifier
+                                        .size(52.dp),
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = Accent,
+                                        contentColor = Background,
+                                        disabledContainerColor = Color(0xFF263442),
+                                        disabledContentColor = SecondaryText
+                                    )
+                                ) {
+
+                                    Icon(
+                                        Icons.Default.Send,
+                                        contentDescription = "إرسال",
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -323,69 +305,82 @@ fun LabeebApp(profile: DeviceProfile) {
 
                 } else {
 
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(padding)
-                            .padding(horizontal = 14.dp),
-                        contentPadding = PaddingValues(
-                            top = 20.dp,
-                            bottom = 20.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
+                    if (chat.isEmpty()) {
 
-                        item {
+                        WelcomeScreen(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding)
+                        )
 
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 22.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
+                    } else {
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = Accent.copy(alpha = 0.12f)
-                                ) {
-                                    Icon(
-                                        Icons.Default.AutoAwesome,
-                                        contentDescription = null,
-                                        tint = Accent,
-                                        modifier = Modifier
-                                            .padding(22.dp)
-                                            .size(43.dp)
-                                    )
-                                }
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(padding)
+                                .padding(horizontal = 14.dp),
+                            contentPadding = PaddingValues(
+                                top = 14.dp,
+                                bottom = 20.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
 
-                                Spacer(Modifier.height(15.dp))
-
-                                Text(
-                                    "مرحباً، أنا لبيب",
-                                    color = Color.White,
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Spacer(Modifier.height(7.dp))
-
-                                Text(
-                                    "مساعدك الذكي في مكان واحد",
-                                    color = SecondaryText,
-                                    fontSize = 14.sp
-                                )
+                            items(chat) { item ->
+                                ChatBubble(item)
                             }
-                        }
-
-                        items(chat) { item ->
-
-                            ChatBubble(item)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+fun WelcomeScreen(
+    modifier: Modifier = Modifier
+) {
+
+    Column(
+        modifier = modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+
+        Surface(
+            shape = RoundedCornerShape(30.dp),
+            color = Accent.copy(alpha = 0.12f)
+        ) {
+
+            Icon(
+                Icons.Default.AutoAwesome,
+                contentDescription = null,
+                tint = Accent,
+                modifier = Modifier
+                    .padding(25.dp)
+                    .size(48.dp)
+            )
+        }
+
+        Spacer(Modifier.height(25.dp))
+
+        Text(
+            "كيف أقدر أساعدك؟",
+            color = Color.White,
+            fontSize = 27.sp,
+            fontWeight = FontWeight.Bold
+        )
+
+        Spacer(Modifier.height(11.dp))
+
+        Text(
+            "ابدأ محادثتك مع لبيب",
+            color = SecondaryText,
+            fontSize = 15.sp
+        )
     }
 }
 
@@ -414,30 +409,75 @@ fun ChatBubble(message: ChatMessage) {
         horizontalArrangement = if (message.isUser)
             Arrangement.Start
         else
-            Arrangement.End
+            Arrangement.End,
+        verticalAlignment = Alignment.Top
     ) {
 
-        Surface(
-            color = if (message.isUser)
-                Color(0xFF174B56)
+        Column(
+            modifier = Modifier.widthIn(max = 320.dp),
+            horizontalAlignment = if (message.isUser)
+                Alignment.Start
             else
-                CardColor,
-            shape = RoundedCornerShape(
-                topStart = 18.dp,
-                topEnd = 18.dp,
-                bottomStart = if (message.isUser) 18.dp else 4.dp,
-                bottomEnd = if (message.isUser) 4.dp else 18.dp
-            ),
-            modifier = Modifier.widthIn(max = 310.dp)
+                Alignment.End
         ) {
 
-            Text(
-                text = message.text,
-                color = Color.White,
-                fontSize = 15.sp,
-                lineHeight = 24.sp,
-                modifier = Modifier.padding(15.dp)
-            )
+            if (!message.isUser) {
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(
+                        bottom = 7.dp,
+                        end = 5.dp
+                    )
+                ) {
+
+                    Icon(
+                        Icons.Default.AutoAwesome,
+                        contentDescription = null,
+                        tint = Accent,
+                        modifier = Modifier.size(15.dp)
+                    )
+
+                    Spacer(Modifier.width(6.dp))
+
+                    Text(
+                        "لبيب",
+                        color = Accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Surface(
+                color = if (message.isUser)
+                    UserBubble
+                else
+                    AssistantBubble,
+                shape = RoundedCornerShape(
+                    topStart = 21.dp,
+                    topEnd = 21.dp,
+                    bottomStart = if (message.isUser) 21.dp else 5.dp,
+                    bottomEnd = if (message.isUser) 5.dp else 21.dp
+                ),
+                border = if (message.isUser) null else
+                    androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        Color(0xFF263548)
+                    )
+            ) {
+
+                Text(
+                    text = message.text,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    lineHeight = 26.sp,
+                    modifier = Modifier.padding(
+                        horizontal = 17.dp,
+                        vertical = 13.dp
+                    )
+                )
+            }
         }
     }
 }
@@ -539,8 +579,12 @@ fun InfoCard(
 
     Surface(
         color = CardColor,
-        shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.fillMaxWidth()
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color(0xFF263548)
+        )
     ) {
 
         Column(
